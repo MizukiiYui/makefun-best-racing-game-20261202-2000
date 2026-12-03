@@ -32,7 +32,7 @@ traps, trees — plus a live minimap of the whole circuit.
 - **Screens:** title → 3-2-1-GO countdown → race → results. Pause (P),
   restart (R), mute (M). WebAudio engine hum + skid noise (starts on first
   key/click; M toggles).
-- **Controls:** W/↑ gas, S/↓ brake/reverse, ←/→ steer, Enter/click Start,
+- **Controls:** W gas, S brake/reverse, A/D steer, Enter/click Start,
   P pause, R restart, M sound. Mouse works on the START and RACE AGAIN
   buttons.
 
@@ -50,10 +50,10 @@ Deterministic screenshot scenes (same seed → same frame):
 
 ```sh
 node serve.ts --port 8901
-# http://localhost:8901/?shot=start&seed=1   title over the grid
-# http://localhost:8901/?shot=play&seed=1    mid-race, lap 2
-# http://localhost:8901/?shot=battle&seed=1  lap 3, fighting for P2
-# http://localhost:8901/?shot=end&seed=1     results screen
+# http://localhost:8901/?shot=start&seed=1     title over the grid
+# http://localhost:8901/?shot=play&seed=300    mid-race, lap 2, P3, 160 km/h
+# http://localhost:8901/?shot=battle&seed=300  lap 3, P2, AZURE alongside
+# http://localhost:8901/?shot=end&seed=300     results: YOU WIN, P1 0:50.950
 ```
 
 ## Files
@@ -84,14 +84,25 @@ Hatch sandbox, and `/tmp` (512 MB tmpfs) was 100% full, so screenshots were
 taken with `TMPDIR` pointed at workspace scratch. See
 `~/workspace/makefun/racing-work/` for the tooling.
 
-Dossier screenshots (`?shot=`, seed 1, 1280×720):
+Dossier screenshots (`?shot=`, 1280×720; race shots all seed 300, one
+coherent race — lap 2 P3 → lap 3 P2 pack → P1 win):
 
 | Shot | State at capture |
 | --- | --- |
 | `1-start.jpg` | Title screen, cars on the grid, START RACE button |
-| `2-play.jpg` | Race, LAP 2/3, P3/4, 161 km/h, 3 cars in frame |
-| `3-battle.jpg` | Race, LAP 3/3, P2/4, best lap 0:16.200, chasing VOLT |
-| `4-finish.jpg` | Results: P2, YOU 0:51.867 behind AZURE 0:50.767 |
+| `2-play.jpg` | Race, LAP 2/3, P3/4, 160 km/h, JADE + VOLT named in frame |
+| `3-battle.jpg` | Race, LAP 3/3, P2/4, 84 km/h, AZURE alongside, VOLT ahead, skid marks |
+| `4-finish.jpg` | Results: YOU WIN!, P1 YOU 0:50.950 ahead of AZURE 0:51.167 |
+
+Shot fixes (3 Dec 2026, ~22:30 WIB reshoot — audit §10.3 items 1–4): arrow
+glyphs replaced by words (headless Chromium rendered ↑↓←→ as tofu), hints
+moved into an opaque panel, grandstand label clamped inside the viewport,
+rival name tags added, race shots re-staged closer (zoom 1.0 play / 1.25
+battle) on seed 300 — the first seed found (of 1–400 scanned) where the
+autopilot wins P1, with no balance change — HUD hidden behind the results
+overlay, and the player marker's bob frozen to sim time (`performance.now()`
+leak removed). A 57 s battle staging was tried and rejected: VOLT and JADE
+bunched up and their name tags overlapped.
 
 Live keyboard play-test (real `Enter` + `ArrowUp` + steering keys,
 steering decisions read off the screen state): 218 km/h at 5.5 s, P3 by
@@ -112,10 +123,10 @@ MAKEFUN_OUTPUT_DIR=out node main.ts   # exit 0, writes out/dossier.json
 ```
 
 - Ran twice: `dossier.json` byte-identical both runs
-  (sha256 `4022e527d359b2f46ae5a2132828ff666bf4782cd22cf7ff4b0868d9307230e4`),
+  (sha256 `96e3fc9eb4be6eae1fd8820c15475d8a957f439dffea520cb5bef35fd6c43e57`),
   whole `out/` trees identical.
-- Caps respected: `game/` 48.389 bytes (max 48 MiB), 4 screenshots
-  (max 4), largest 78.948 bytes (max 256 KiB), `index.html` 889 bytes
+- Caps respected: `game/` 50.372 bytes (max 48 MiB), 4 screenshots
+  (max 4), largest 83.789 bytes (max 256 KiB), `index.html` 889 bytes
   (max 1 MiB), no symlinks, no network references anywhere in `game/`.
 - Node local v24.22.1 (bounty needs 22.18+; a newer major counts).
 

@@ -28,7 +28,10 @@ function sizeCanvas() {
 function cameraFor(world, cam) {
   const p = world.player;
   if (world.screen === 'title') return { x: 760, y: 1240, zoom: 0.62 };
-  const zoom = Math.min(canvas.width / 1500, canvas.height / 900);
+  // Staged shots frame tighter than live play: the old 0.8 zoom left the
+  // cars at ~5% of frame height. Battle is closest (cars ~60 px on screen).
+  const SHOT_ZOOM = { start: 0.62, play: 1.0, battle: 1.25, end: 0.62 };
+  const zoom = shotName ? (SHOT_ZOOM[shotName] ?? 0.8) : Math.min(canvas.width / 1500, canvas.height / 900);
   const vw = canvas.width / zoom;
   const vh = canvas.height / zoom;
   const tx = Math.max(vw / 2 - 120, Math.min(WORLD.width - vw / 2 + 120, p.x));
@@ -46,7 +49,9 @@ function render(world, cam) {
   drawWorld(ctx, world, cam);
   if (world.screen === 'title') drawTitle(ctx, world);
   else {
-    drawHUD(ctx, world);
+    // No HUD under the results overlay: it used to bleed through the
+    // dimming (lap panel, speedometer) behind the results table.
+    if (world.screen !== 'results') drawHUD(ctx, world);
     if (world.screen === 'results') drawResults(ctx, world);
     if (world.screen === 'paused') drawPaused(ctx);
   }

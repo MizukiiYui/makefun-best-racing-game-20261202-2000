@@ -92,7 +92,7 @@ export function drawWorld(ctx, world, cam) {
   }
 
   drawTrack(ctx);
-  drawGrandstand(ctx);
+  drawGrandstand(ctx, cam);
   drawTrees(ctx);
 
   // Skid marks.
@@ -117,7 +117,7 @@ export function drawWorld(ctx, world, cam) {
 
   // Cars: backmarkers first so the leader draws on top.
   const order = world.standings().slice().reverse();
-  for (const car of order) drawCar(ctx, car, car === world.player);
+  for (const car of order) drawCar(ctx, car, car === world.player, world.raceTime, cam.zoom);
 
   ctx.restore();
 }
@@ -203,7 +203,7 @@ function drawTrack(ctx) {
   ctx.stroke();
 }
 
-function drawGrandstand(ctx) {
+function drawGrandstand(ctx, cam) {
   ctx.fillStyle = '#3d3a4d';
   roundRect(ctx, 500, 1418, 800, 46, 6);
   ctx.fill();
@@ -214,10 +214,25 @@ function drawGrandstand(ctx) {
     ctx.fillStyle = p.c;
     ctx.fillRect(p.x, p.y, 4, 4);
   }
+  // Label: clamp it inside the visible viewport (and over the stand) so
+  // it can never be cut by the frame edge — it was clipped in the old
+  // play shot whenever the camera sat right of the stand.
   ctx.fillStyle = '#f2f0e6';
   ctx.font = '700 15px Arial';
   ctx.textAlign = 'center';
-  ctx.fillText('SUNSET CIRCUIT  •  GRANDSTAND', 900, 1412);
+  const label = 'SUNSET CIRCUIT  •  GRANDSTAND';
+  const tw = ctx.measureText(label).width;
+  const vw = ctx.canvas.width / cam.zoom;
+  const vh = ctx.canvas.height / cam.zoom;
+  const viewL = cam.x - vw / 2;
+  const viewR = cam.x + vw / 2;
+  const viewT = cam.y - vh / 2;
+  const viewB = cam.y + vh / 2;
+  if (viewR > 500 && viewL < 1300 && viewB > 1400 && viewT < 1470) {
+    const lo = Math.max(viewL + 10, 500) + tw / 2;
+    const hi = Math.min(viewR - 10, 1300) - tw / 2;
+    if (lo <= hi) ctx.fillText(label, Math.max(lo, Math.min(hi, 900)), 1412);
+  }
 }
 
 function drawTrees(ctx) {
@@ -237,7 +252,7 @@ function drawTrees(ctx) {
   }
 }
 
-function drawCar(ctx, car, isPlayer) {
+function drawCar(ctx, car, isPlayer, simT, zoom) {
   ctx.save();
   ctx.translate(car.x, car.y);
   // Shadow.
@@ -275,7 +290,9 @@ function drawCar(ctx, car, isPlayer) {
 
   if (isPlayer) {
     // Floating marker so the player's car is obvious in a screenshot.
-    const bob = Math.sin(performance.now() / 280) * 3;
+    // Bob follows SIM time, not performance.now(): the old wall-clock
+    // bob made the same staged frame render differently per run.
+    const bob = Math.sin(simT * 2.2) * 3;
     ctx.fillStyle = '#ffffff';
     ctx.strokeStyle = 'rgba(0,0,0,0.45)';
     ctx.lineWidth = 2;
@@ -286,6 +303,17 @@ function drawCar(ctx, car, isPlayer) {
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
+  } else if (zoom >= 0.9) {
+    // Rival name tag: turns a coloured box into a named opponent.
+    // Skipped at title zoom (0.62), where 15 px world text is unreadable.
+    ctx.font = '700 15px Arial';
+    ctx.textAlign = 'center';
+    ctx.lineWidth = 3;
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = 'rgba(0,0,0,0.65)';
+    ctx.strokeText(car.name, car.x, car.y - 34);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(car.name, car.x, car.y - 34);
   }
 }
 
@@ -326,12 +354,15 @@ export function drawHUD(ctx, world) {
   ctx.font = '600 15px Arial';
   ctx.fillText(fmtTime(world.raceTime), W / 2, 74);
 
-  // Hints (top-right).
-  ctx.fillStyle = 'rgba(255,255,255,0.75)';
-  ctx.font = '600 13px Arial';
-  ctx.textAlign = 'right';
-  ctx.fillText('W/↑ gas   S/↓ rem   ←/→ belok', W - 18, 32);
-  ctx.fillText('P jeda   R ulang   M suara', W - 18, 52);
+  // Hints (top-right): words, not arrow glyphs (headless Chromium
+  // renders some arrows as tofu boxes), inside an opaque panel so they
+  // never sit bare on the track or clip at the frame edge.
+  panel(ctx, W - 318, 14, 302, 56);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '600 14px Arial';
+  ctx.textAlign = 'left';
+  ctx.fillText('W gas      S rem      A / D belok', W - 304, 36);
+  ctx.fillText('P jeda      R ulang      M suara', W - 304, 55);
 
   // Speedometer (bottom-right).
   const cx = W - 118;
@@ -462,7 +493,7 @@ export function drawTitle(ctx, world) {
   // Controls.
   ctx.fillStyle = 'rgba(255,255,255,0.92)';
   ctx.font = '600 18px Arial';
-  ctx.fillText('W / ↑ — gas      S / ↓ — rem / mundur      ← / → — belok', W / 2, 350);
+  ctx.fillText('W — gas      S — rem / mundur      A / D — belok', W / 2, 350);
   ctx.fillText('P — jeda      R — ulang      M — suara      Klik tombol juga bisa', W / 2, 378);
 
   // Start button.
@@ -479,7 +510,7 @@ export function drawTitle(ctx, world) {
   ctx.stroke();
   ctx.fillStyle = '#ffffff';
   ctx.font = '800 28px Arial';
-  ctx.fillText('▶  START RACE', W / 2, by + 41);
+  ctx.fillText('START RACE', W / 2, by + 41);
   ctx.fillStyle = '#cfd6e4';
   ctx.font = '600 15px Arial';
   ctx.fillText('atau tekan ENTER', W / 2, by + 92);
@@ -500,7 +531,7 @@ export function drawResults(ctx, world) {
   const pos = world.results ? world.results.findIndex((r) => r.name === 'YOU') + 1 : 4;
   ctx.fillStyle = pos === 1 ? '#f2c230' : '#ffffff';
   ctx.font = '800 44px Arial';
-  ctx.fillText(pos === 1 ? '🏆  YOU WIN!' : 'RACE COMPLETE', W / 2, py + 62);
+  ctx.fillText(pos === 1 ? 'YOU WIN!' : 'RACE COMPLETE', W / 2, py + 62);
   ctx.fillStyle = '#cfd6e4';
   ctx.font = '600 17px Arial';
   ctx.fillText(`Kamu finis P${pos} — Best lap ${fmtTime(p.bestLap)}`, W / 2, py + 94);
@@ -543,7 +574,7 @@ export function drawResults(ctx, world) {
   ctx.fillStyle = '#ffffff';
   ctx.font = '800 24px Arial';
   ctx.textAlign = 'center';
-  ctx.fillText('↻  RACE AGAIN', W / 2, by + 36);
+  ctx.fillText('RACE AGAIN', W / 2, by + 36);
 }
 
 export function drawPaused(ctx) {

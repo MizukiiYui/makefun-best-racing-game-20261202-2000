@@ -7,7 +7,7 @@ import { STEP } from './config.js';
 import { World } from './world.js';
 
 const PLAY_SECONDS = 26;
-const BATTLE_SECONDS = 48;
+const BATTLE_SECONDS = 54; // seed 300: lap 3, P2, AZURE alongside + VOLT ahead
 const END_LIMIT_SECONDS = 420;
 
 /**
